@@ -82,7 +82,7 @@ plugins=(
     catimg
     terraform
     #gcloudcfg
-    zummoner
+    #zummoner
 )
 
 source $ZSH/oh-my-zsh.sh

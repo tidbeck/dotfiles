@@ -106,6 +106,14 @@ require("lazy").setup({
         dependencies = { "kyazdani42/nvim-web-devicons" },
         config = function()
             require("nvim-tree").setup({
+                view = {
+                    -- Adaptive width: grows to fit the longest filename, clamped 30-60 cols.
+                    width = {
+                        min = 30,
+                        max = 60,
+                        padding = 1,
+                    },
+                },
                 diagnostics = {
                     enable = true,
                     show_on_dirs = true,
@@ -229,6 +237,17 @@ vim.lsp.config("*", {
     flags = {
         debounce_text_changes = 150,
     },
+})
+
+-- uv workspaces keep ONE shared .venv at the workspace root (next to uv.lock),
+-- not per-package. Putting uv.lock first anchors these servers at the workspace
+-- root so ty/ruff resolve against that venv; the remaining markers keep normal
+-- single-package projects working.
+vim.lsp.config("ty", {
+    root_markers = { "uv.lock", "ty.toml", "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", ".git" },
+})
+vim.lsp.config("ruff", {
+    root_markers = { "uv.lock", "ruff.toml", "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", ".git" },
 })
 
 local nvim_lsp = require("lspconfig")
