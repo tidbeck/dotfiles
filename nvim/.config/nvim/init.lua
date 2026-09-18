@@ -43,9 +43,34 @@ require("lazy").setup({
     -- LSP configurations for various languages
     -- https://github.com/neovim/nvim-lspconfig
     { "neovim/nvim-lspconfig" },
-    -- Easy LSP server installation (deprecated, consider mason.nvim)
-    -- https://github.com/williamboman/nvim-lsp-installer
-    { "williamboman/nvim-lsp-installer" },
+    -- LSP server manager: installs servers into an nvim-managed dir
+    -- (replaces the deprecated nvim-lsp-installer). Run :Mason to browse.
+    -- https://github.com/mason-org/mason.nvim
+    {
+        "mason-org/mason.nvim",
+        config = function()
+            require("mason").setup()
+        end,
+    },
+    -- Bridges mason with lspconfig and auto-installs the servers below on
+    -- any machine. ensure_installed uses lspconfig names, which mason-lspconfig
+    -- maps to mason packages (ts_ls->typescript-language-server, ty->ty, ...).
+    -- https://github.com/mason-org/mason-lspconfig.nvim
+    {
+        "mason-org/mason-lspconfig.nvim",
+        dependencies = {
+            "mason-org/mason.nvim",
+            "neovim/nvim-lspconfig",
+        },
+        config = function()
+            require("mason-lspconfig").setup({
+                ensure_installed = { "ts_ls", "ty", "ruff" },
+                -- Servers are enabled explicitly further down (with custom
+                -- root_markers), so don't let mason-lspconfig enable them too.
+                automatic_enable = false,
+            })
+        end,
+    },
 
     -- Autocompletion engine
     -- https://github.com/hrsh7th/nvim-cmp
@@ -252,10 +277,10 @@ vim.lsp.config("ruff", {
 
 local nvim_lsp = require("lspconfig")
 
--- LSP servers to enable (must be installed separately)
--- ts_ls: JavaScript/TypeScript (npm i -g typescript-language-server typescript)
--- ty: Python type checker (pip install ty)
--- ruff: Python linter/formatter (pip install ruff)
+-- LSP servers to enable. Installation is handled automatically by
+-- mason-lspconfig's ensure_installed (see the plugin spec above) -- keep
+-- these two lists in sync.
+-- ts_ls: JavaScript/TypeScript   ty: Python type checker   ruff: Python lint/format
 local servers = {
     "ts_ls",
     "ty",
