@@ -321,9 +321,6 @@ function execute(cmd)
     return output
 end
 
-local iPhoneSimulatorSDKPath = execute("xcrun --sdk iphonesimulator --show-sdk-path"):gsub("\n", "")
-local iPhoneSimulatorSDKVersion = execute("xcrun --sdk iphonesimulator --show-sdk-version"):gsub("\n", "")
-
 local cmp = require("cmp")
 cmp.setup({
     formatting = {
