@@ -487,8 +487,8 @@ vim.cmd([[autocmd Filetype go nnoremap <F4> :GoDebugStart<CR>]])
 vim.cmd([[autocmd Filetype go nnoremap <F9> :GoDebugBreakpoint<CR>]])
 vim.cmd([[autocmd Filetype go nnoremap <F12> :GoDebugStop<CR>]])
 
--- Pretty diagnostics
-vim.lsp.handlers["textDocument/publishDiagnostics"] = vim.lsp.with(vim.lsp.diagnostic.on_publish_diagnostics, {
+-- Pretty diagnostics (replaces deprecated vim.lsp.with + on_publish_diagnostics)
+vim.diagnostic.config({
     underline = true,
     virtual_text = {
         spacing = 4,
