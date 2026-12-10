@@ -14,6 +14,9 @@ if not vim.loop.fs_stat(lazypath) then
 end
 vim.opt.rtp:prepend(lazypath)
 
+-- Set before lazy.setup() so <leader> in plugin `keys` specs resolves
+vim.g.mapleader = ","
+
 ---------------------------------------
 -- PLUGINS
 ---------------------------------------
@@ -39,6 +42,20 @@ require("lazy").setup({
     -- Git commands in vim: :Git blame, :Git diff, :Git log
     -- https://github.com/tpope/vim-fugitive
     { "tpope/vim-fugitive" },
+
+    -- Side-by-side git diffs and file history
+    -- https://github.com/sindrets/diffview.nvim
+    {
+        "sindrets/diffview.nvim",
+        dependencies = { "kyazdani42/nvim-web-devicons" },
+        cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewFileHistory", "DiffviewToggleFiles", "DiffviewFocusFiles", "DiffviewRefresh" },
+        opts = {
+            default_args = {
+                -- Working-tree file on the right, so LSP works while reviewing
+                DiffviewOpen = { "--imply-local" },
+            },
+        },
+    },
 
     -- LSP configurations for various languages
     -- https://github.com/neovim/nvim-lspconfig
@@ -106,7 +123,7 @@ require("lazy").setup({
         config = function()
             require("lualine").setup({
                 options = {
-                    theme = "tokyonight",
+                    theme = "kanagawa",
                 },
                 sections = {
                     lualine_c = {
@@ -117,10 +134,29 @@ require("lazy").setup({
                         },
                     },
                 },
+                tabline = {
+                    lualine_a = {
+                        {
+                            "tabs",
+                            mode = 2,  -- Number and name
+                            path = 0,  -- Filename only
+                            max_length = function() return vim.o.columns end,
+                            symbols = { modified = " ●" },
+                            use_mode_colors = true,
+                            fmt = function(name)
+                                local icon = require("nvim-web-devicons").get_icon(
+                                    name, vim.fn.fnamemodify(name, ":e"), { default = true }
+                                )
+                                return icon .. " " .. name
+                            end,
+                        },
+                    },
+                },
                 extensions = {
                     "fugitive",
                 },
             })
+            vim.o.showtabline = 2
         end,
     },
 
@@ -131,6 +167,7 @@ require("lazy").setup({
         dependencies = { "kyazdani42/nvim-web-devicons" },
         config = function()
             require("nvim-tree").setup({
+                sync_root_with_cwd = true,  -- Re-root the tree on :cd / :tcd / :lcd
                 view = {
                     -- Adaptive width: grows to fit the longest filename, clamped 30-60 cols.
                     width = {
@@ -151,10 +188,10 @@ require("lazy").setup({
         end,
     },
 
-    -- Colorscheme: dark theme with good contrast
-    -- https://github.com/folke/tokyonight.nvim
+    -- Colorscheme: warm, painterly dark theme
+    -- https://github.com/rebelot/kanagawa.nvim
     {
-        "folke/tokyonight.nvim",
+        "rebelot/kanagawa.nvim",
         lazy = false,
         priority = 1000,
     },
@@ -251,6 +288,28 @@ require("lazy").setup({
                 },
             })
         end,
+    },
+
+    -- Claude Code IDE integration
+    -- https://github.com/coder/claudecode.nvim
+    {
+        "coder/claudecode.nvim",
+        dependencies = { "folke/snacks.nvim" },
+        lazy = false,  -- Start the IDE server at launch so an external `claude` can /ide connect
+        -- Claude runs in Neovim's terminal, not tmux; otherwise its clipboard escapes print as garbage
+        opts = { env = { TMUX = "" } },
+        keys = {
+            { "<leader>cc", "<cmd>ClaudeCode<cr>", desc = "Toggle Claude" },
+            { "<leader>cf", "<cmd>ClaudeCodeFocus<cr>", desc = "Focus Claude" },
+            { "<leader>cr", "<cmd>ClaudeCode --resume<cr>", desc = "Resume Claude" },
+            { "<leader>cC", "<cmd>ClaudeCode --continue<cr>", desc = "Continue Claude" },
+            { "<leader>cm", "<cmd>ClaudeCodeSelectModel<cr>", desc = "Select Claude model" },
+            { "<leader>cb", "<cmd>ClaudeCodeAdd %<cr>", desc = "Add current buffer" },
+            { "<leader>cs", "<cmd>ClaudeCodeSend<cr>", mode = "v", desc = "Send selection to Claude" },
+            { "<leader>cs", "<cmd>ClaudeCodeTreeAdd<cr>", desc = "Add file", ft = { "NvimTree" } },
+            { "<leader>ca", "<cmd>ClaudeCodeDiffAccept<cr>", desc = "Accept diff" },
+            { "<leader>cd", "<cmd>ClaudeCodeDiffDeny<cr>", desc = "Deny diff" },
+        },
     },
 
 })
@@ -393,8 +452,6 @@ vim.opt.undofile = true            -- Persist undo history to file
 vim.opt.undolevels = 1000          -- Max undo steps
 vim.opt.undoreload = 10000         -- Max lines to save for undo on reload
 
-vim.g.mapleader = ","              -- Leader key for custom mappings
-
 -- Show invisible characters
 vim.opt.list = true
 vim.opt.listchars = {
@@ -405,12 +462,20 @@ vim.opt.listchars = {
     extends = ">",    -- Content extends right of screen
 }
 
+-- Diff mode (also used by diffview)
+vim.opt.fillchars:append({ diff = "╱" })  -- Diagonal hatching for deleted lines
+vim.opt.diffopt:append({
+    "algorithm:histogram",  -- Cleaner hunks than the default myers algorithm
+    "indent-heuristic",     -- Align hunk boundaries with indentation
+})
+
 -- Colors
-vim.g.tokyonight_style = "storm"
-vim.g.tokyonight_transparent = false
-vim.g.tokyonight_italic_comments = true
-vim.g.tokyonight_italic_functions = true
-vim.cmd([[colorscheme tokyonight]])
+require("kanagawa").setup({
+    transparent = false,
+    commentStyle = { italic = true },
+    functionStyle = { italic = true },
+})
+vim.cmd([[colorscheme kanagawa-wave]])
 
 -- Spellcheck (]s next, [s prev, z= suggestions, zg add to dict)
 vim.opt.spell = true               -- Enable spell checking
@@ -435,16 +500,26 @@ vim.api.nvim_set_keymap("n", ".", ".`[", { noremap = true, silent = false })  --
 vim.api.nvim_set_keymap("n", "j", "gj", { noremap = true, silent = false })   -- Move by visual line (wrapped)
 vim.api.nvim_set_keymap("n", "k", "gk", { noremap = true, silent = false })   -- Move by visual line (wrapped)
 
+-- Window navigation with Ctrl+h/j/k/l (instead of Ctrl+W h/j/k/l)
+vim.keymap.set("n", "<C-h>", "<C-w>h", { desc = "Window left" })
+vim.keymap.set("n", "<C-j>", "<C-w>j", { desc = "Window down" })
+vim.keymap.set("n", "<C-k>", "<C-w>k", { desc = "Window up" })
+vim.keymap.set("n", "<C-l>", "<C-w>l", { desc = "Window right" })
+
 -- Buffer navigation
 vim.api.nvim_set_keymap("n", "<leader>a", ":bnext", { noremap = true, silent = true })      -- Next buffer
 vim.api.nvim_set_keymap("n", "<leader>s", ":bprevious", { noremap = true, silent = true })  -- Prev buffer
+
+-- jk to escape; in terminals this avoids Esc, which interrupts Claude Code
+vim.keymap.set({ "i", "c" }, "jk", "<Esc>", { desc = "Escape" })
+vim.keymap.set("t", "jk", [[<C-\><C-n>]], { desc = "Leave terminal mode" })
 
 -- Clear search highlight on Enter
 vim.api.nvim_set_keymap("n", "<CR>", ":nohlsearch<CR><CR>", { noremap = true, silent = true })
 
 -- Tools
 vim.api.nvim_set_keymap("n", "<leader>p", ":%!python3 -m json.tool<CR>", { noremap = true, silent = true })  -- Format JSON
-vim.api.nvim_set_keymap("n", "<leader>t", ":TroubleToggle<CR>", { noremap = true, silent = true })           -- Toggle diagnostics
+vim.api.nvim_set_keymap("n", "<leader>t", ":Trouble diagnostics toggle<CR>", { noremap = true, silent = true })  -- Toggle diagnostics
 vim.api.nvim_set_keymap("n", "<leader>e", ":NvimTreeToggle<CR>", { noremap = true, silent = true })          -- Toggle file tree
 vim.api.nvim_set_keymap("n", "<leader>m", ":make<CR>:cw<CR>", { noremap = true, silent = true })             -- Run make
 
@@ -453,10 +528,10 @@ vim.api.nvim_set_keymap("n", "<leader>f", ":Files<CR>", { noremap = true, silent
 vim.api.nvim_set_keymap("n", "<leader>r", ":Rg<CR>", { noremap = true, silent = true })       -- Ripgrep search
 vim.api.nvim_set_keymap("n", "<leader>b", ":Buffers<CR>", { noremap = true, silent = true })  -- List buffers
 vim.api.nvim_set_keymap("n", "<leader>g", ":GFiles<CR>", { noremap = true, silent = true })   -- Git files
+vim.api.nvim_set_keymap("n", "<leader>G", ":GFiles?<CR>", { noremap = true, silent = true })  -- Git changed files (git status)
 
 -- LSP
 vim.api.nvim_set_keymap("n", "gd", "<cmd>lua vim.lsp.buf.definition()<CR>", { noremap = true, silent = true })   -- Go to definition
-vim.api.nvim_set_keymap("n", "gr", "<cmd>lua vim.lsp.buf.references()<CR>", { noremap = true, silent = true })   -- Find references
 vim.api.nvim_set_keymap("n", "ga", "<cmd>lua vim.lsp.buf.code_action()<CR>", { noremap = true, silent = true })  -- Code actions
 vim.api.nvim_set_keymap("n", "gl", "<cmd>lua vim.diagnostic.open_float()<CR>", { noremap = true, silent = true }) -- Show diagnostic
 
@@ -486,6 +561,14 @@ vim.cmd([[autocmd Filetype go nnoremap <F12> :GoDebugStop<CR>]])
 
 -- Pretty diagnostics (replaces deprecated vim.lsp.with + on_publish_diagnostics)
 vim.diagnostic.config({
+    signs = {
+        text = {
+            [vim.diagnostic.severity.ERROR] = "",
+            [vim.diagnostic.severity.WARN] = "",
+            [vim.diagnostic.severity.INFO] = "",
+            [vim.diagnostic.severity.HINT] = "󰌵",
+        },
+    },
     underline = true,
     virtual_text = {
         spacing = 4,
