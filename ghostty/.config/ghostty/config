@@ -5,7 +5,10 @@ window-save-state = always
 
 
 theme = Dracula
-font-family = "monaspace"
+# Invert the cell under the cursor so it stays visible on light backgrounds
+cursor-color = cell-foreground
+cursor-text = cell-background
+font-family = "Monaspace Argon"
 mouse-hide-while-typing = true
 
 keybind = shift+enter=text:\x1b\r
